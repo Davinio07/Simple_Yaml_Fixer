@@ -1,0 +1,72 @@
+# Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{APP_NAME}}
+  labels:
+    app: {{APP_NAME}}
+    environment: {{ENV}}
+spec:
+  replicas: {{REPLICAS}}
+  selector:
+    matchLabels:
+      app: {{APP_NAME}}
+  template:
+    metadata:
+      labels:
+        app: {{APP_NAME}}
+        environment: {{ENV}}
+    spec:
+      containers:
+        - name: {{APP_NAME}}
+          image: {{IMAGE}}
+          resources:
+            requests:
+              memory: {{MEM_REQ}}
+              cpu: {{CPU_REQ}}
+            limits:
+              memory: {{MEM_LIM}}
+              cpu: {{CPU_LIM}}
+          ports:
+            - containerPort: {{PORT}}
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+---
+# Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{APP_NAME}}
+  labels:
+    app: {{APP_NAME}}
+    environment: {{ENV}}
+spec:
+  selector:
+    app: {{APP_NAME}}
+  ports:
+    - name: http
+      protocol: TCP
+      port: 8080
+      targetPort: {{PORT}}
+---
+# Route
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: {{APP_NAME}}
+  labels:
+    app: {{APP_NAME}}
+    environment: {{ENV}}
+spec:
+  to:
+    kind: Service
+    name: {{APP_NAME}}
+  port:
+    targetPort: http
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect

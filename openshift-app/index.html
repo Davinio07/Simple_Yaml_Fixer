@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenShift Manifest Generator (V1)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 text-gray-900 p-6 font-sans">
+
+  <div class="max-w-5xl mx-auto">
+    <h1 class="text-2xl font-bold">OpenShift Manifest Generator (V1 Prototype)</h1>
+    <p class="text-sm text-gray-600 mb-6">Generates a basic Deployment, Service, and OpenShift Route with security defaults.</p>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+      <!-- Left: Form -->
+      <div class="bg-white border border-gray-300 p-5 space-y-4">
+        <h2 class="font-semibold border-b pb-2">App Configuration</h2>
+
+        <div>
+          <label class="block text-sm font-medium mb-1">App Name</label>
+          <input id="appName" type="text" value="uwv-claims-api" class="w-full border border-gray-300 px-3 py-1.5 text-sm" />
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium mb-1">Container Image</label>
+          <input id="image" type="text" value="registry.access.redhat.com/ubi9/nginx-120:latest" class="w-full border border-gray-300 px-3 py-1.5 text-sm" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium mb-1">Container Port</label>
+            <input id="port" type="number" value="8080" class="w-full border border-gray-300 px-3 py-1.5 text-sm" />
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium mb-1">Environment</label>
+            <select id="env" class="w-full border border-gray-300 px-3 py-1.5 text-sm bg-white">
+              <option value="dev">dev</option>
+              <option value="test">test</option>
+              <option value="prod">prod</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium mb-1">T-Shirt Size</label>
+          <select id="size" class="w-full border border-gray-300 px-3 py-1.5 text-sm bg-white">
+            <option value="small">Small (1 replica, 100m CPU, 128Mi RAM)</option>
+            <option value="medium" selected>Medium (2 replicas, 250m CPU, 256Mi RAM)</option>
+            <option value="large">Large (3 replicas, 500m CPU, 512Mi RAM)</option>
+          </select>
+        </div>
+
+        <div class="flex items-center gap-2 pt-1">
+          <input id="exposeRoute" type="checkbox" checked />
+          <label for="exposeRoute" class="text-sm">Expose externally (OpenShift Route + HTTPS)</label>
+        </div>
+      </div>
+
+      <!-- Right: YAML Output -->
+      <div class="bg-white border border-gray-300 p-5 flex flex-col">
+        <div class="flex items-center justify-between border-b pb-2 mb-3">
+          <h2 class="font-semibold">Generated YAML</h2>
+          <div class="flex gap-2">
+            <button id="copyBtn" class="border border-gray-400 px-3 py-1 text-xs hover:bg-gray-100">Copy</button>
+            <button id="downloadBtn" class="bg-gray-900 text-white px-3 py-1 text-xs hover:bg-gray-700">Download .yaml</button>
+          </div>
+        </div>
+
+        <pre id="yamlOutput" class="bg-gray-100 border border-gray-200 text-xs p-3 overflow-x-auto flex-1 font-mono"></pre>
+
+        <div class="mt-3 text-xs font-mono text-gray-700">
+          Deploy: <code id="ocCommand" class="bg-gray-200 px-1.5 py-0.5">oc apply -f uwv-claims-api.yaml</code>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    const SIZES = {
+      small:  { replicas: 1, cpuReq: "100m", memReq: "128Mi", cpuLim: "250m",  memLim: "256Mi" },
+      medium: { replicas: 2, cpuReq: "250m", memReq: "256Mi", cpuLim: "500m",  memLim: "512Mi" },
+      large:  { replicas: 3, cpuReq: "500m", memReq: "512Mi", cpuLim: "1000m", memLim: "1Gi" }
+    };
+
+    const inputs = ["appName", "image", "port", "env", "size", "exposeRoute"];
+
+    function generateYAML() {
+      const rawName = document.getElementById("appName").value.trim().toLowerCase();
+      const appName = rawName.replace(/[^a-z0-9-]/g, "-") || "my-app";
+      const image = document.getElementById("image").value.trim() || "nginx:latest";
+      const port = document.getElementById("port").value || 8080;
+      const env = document.getElementById("env").value;
+      const size = SIZES[document.getElementById("size").value];
+      const exposeRoute = document.getElementById("exposeRoute").checked;
+
+      let yaml = `# Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ${appName}
+  labels:
+    app: ${appName}
+    environment: ${env}
+spec:
+  replicas: ${size.replicas}
+  selector:
+    matchLabels:
+      app: ${appName}
+  template:
+    metadata:
+      labels:
+        app: ${appName}
+    spec:
+      containers:
+        - name: ${appName}
+          image: ${image}
+          resources:
+            requests:
+              memory: "${size.memReq}"
+              cpu: "${size.cpuReq}"
+            limits:
+              memory: "${size.memLim}"
+              cpu: "${size.cpuLim}"
+          ports:
+            - containerPort: ${port}
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+---
+# Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: ${appName}
+  labels:
+    app: ${appName}
+    environment: ${env}
+spec:
+  selector:
+    app: ${appName}
+  ports:
+    - name: http
+      protocol: TCP
+      port: 8080
+      targetPort: ${port}`;
+
+      if (exposeRoute) {
+        yaml += `
+---
+# Route (OpenShift-native HTTPS)
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: ${appName}
+  labels:
+    app: ${appName}
+    environment: ${env}
+spec:
+  to:
+    kind: Service
+    name: ${appName}
+  port:
+    targetPort: http
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect`;
+      }
+
+      document.getElementById("yamlOutput").textContent = yaml;
+      document.getElementById("ocCommand").textContent = `oc apply -f ${appName}.yaml`;
+      return { yaml, appName };
+    }
+
+    inputs.forEach(id => {
+      document.getElementById(id).addEventListener("input", generateYAML);
+      document.getElementById(id).addEventListener("change", generateYAML);
+    });
+
+    document.getElementById("copyBtn").addEventListener("click", () => {
+      const { yaml } = generateYAML();
+      navigator.clipboard.writeText(yaml);
+      const btn = document.getElementById("copyBtn");
+      btn.textContent = "Copied!";
+      setTimeout(() => (btn.textContent = "Copy"), 1500);
+    });
+
+    document.getElementById("downloadBtn").addEventListener("click", () => {
+      const { yaml, appName } = generateYAML();
+      const blob = new Blob([yaml], { type: "text/yaml" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${appName}.yaml`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    generateYAML();
+  </script>
+</body>
+</html>

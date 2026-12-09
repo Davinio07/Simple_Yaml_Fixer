@@ -1,0 +1,71 @@
+# Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: uwv
+  labels:
+    app: uwv
+    environment: dev
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: uwv
+  template:
+    metadata:
+      labels:
+        app: uwv
+    spec:
+      containers:
+        - name: uwv
+          image: nginxinc/nginx-unprivileged:latest
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "250m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+          ports:
+            - containerPort: 8080
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+---
+# Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: uwv
+  labels:
+    app: uwv
+    environment: dev
+spec:
+  selector:
+    app: uwv
+  ports:
+    - name: http
+      protocol: TCP
+      port: 8080
+      targetPort: 8080
+---
+# Route (OpenShift-native HTTPS)
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: uwv
+  labels:
+    app: uwv
+    environment: dev
+spec:
+  to:
+    kind: Service
+    name: uwv
+  port:
+    targetPort: http
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
