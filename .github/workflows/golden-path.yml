@@ -1,0 +1,46 @@
+name: Github actions - CI/CD pipeline
+
+on: 
+  push:
+    branches: 
+      - main
+  pull_request:
+    branches:
+        main
+  workflow_dispatch:
+    
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Copy repo code into github actions
+        uses: actions/checkout@v4
+      
+      - name: Helm lint checks
+        run: |
+          helm version
+          helm lint charts/web-app
+          helm lint chart/web-app -f examples/demo-values.yaml
+
+      - name: Render chart templates
+        run: |
+          helm template ci-test charts/web-app -f examples/demo-values.yaml > /dev/null
+          helm template ci-test charts/web-app --set size=large --set exposeExternally=false > /dev/null
+
+      - name: Check guardrails, reject invalid inputs that trigger the errors
+        run: |
+          if helm template ci-test charts/web-app --set image.tag=latest > /dev/null 2>&1; then
+            echo "FAIL: Chart allowed :latest tag!"
+            exit 1
+          fi
+          echo "PASS: :latest tag was blocked."
+
+          
+          if helm template ci-test charts/web-app --set size=xlarge > /dev/null 2>&1; then
+            echo "FAIL: Chart allowed invalid size 'xlarge'!"
+            exit 1
+          fi
+          echo "PASS: Invalid size was blocked."
+      
+    
