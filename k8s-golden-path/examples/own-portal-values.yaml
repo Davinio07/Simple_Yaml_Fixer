@@ -1,0 +1,6 @@
+appName: "uwv-generator"
+environment: "dev"
+size: "small"
+image:
+  repository: "image-registry.openshift-image-registry.svc:5000/cruzdavinio-dev/uwv-generator"
+  tag: "v1.0.0"
