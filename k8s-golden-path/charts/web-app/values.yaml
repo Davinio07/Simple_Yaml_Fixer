@@ -1,0 +1,11 @@
+appName: "prototype-app"
+
+environment: "dev" # dev | test | prod
+size: "medium" # small | medium | large
+image:
+  repository: "nginxinc/nginx-unprivileged"
+  tag: "1.27-alpine"
+
+containerPort: 8080 
+
+exposeExternally: true   #True or False

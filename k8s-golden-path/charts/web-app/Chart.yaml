@@ -1,0 +1,5 @@
+apiVersion: v2
+name: web-app
+type: application 
+description: Golden Path Helm chart for hardened web applications
+version: 1.0.1
