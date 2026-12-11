@@ -24,7 +24,7 @@ jobs:
         run: |
           helm version
           helm lint charts/web-app
-          helm lint chart/web-app -f examples/demo-values.yaml
+          helm lint charts/web-app -f examples/demo-values.yaml
 
       - name: Render chart templates
         run: |
