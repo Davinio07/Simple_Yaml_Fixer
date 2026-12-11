@@ -9,6 +9,9 @@ on:
         main
   workflow_dispatch:
     
+defaults:
+  run:
+    working-directory: k8s-golden-path
 
 jobs:
   validate:
