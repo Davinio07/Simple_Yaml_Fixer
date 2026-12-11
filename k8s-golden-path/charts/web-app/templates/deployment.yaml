@@ -1,0 +1,70 @@
+# Guardrails
+{{- $sizes := dict
+  "small"  (dict "replicas" 1 "cpuReq" "100m" "memReq" "128Mi" "cpuLim" "250m"  "memLim" "256Mi")
+  "medium" (dict "replicas" 2 "cpuReq" "250m" "memReq" "256Mi" "cpuLim" "500m"  "memLim" "512Mi")
+  "large"  (dict "replicas" 3 "cpuReq" "500m" "memReq" "512Mi" "cpuLim" "1000m" "memLim" "1Gi")
+-}}
+
+{{- $size := index $sizes .Values.size -}}
+{{- if not $size -}}
+  {{- fail (printf "Not one of the valid sizes. '%s'. Choose: small, medium, or large." .Values.size) -}}
+{{- end -}}
+
+
+{{- if eq .Values.image.tag "latest" -}}
+    {{- fail "Image tag 'latest' is not allowed. Pick a specific version (like 1.27-alpine)." -}}
+{{- end -}}
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.appName }}
+  labels:
+    app: {{ .Values.appName }}
+    environment: {{ .Values.environment }}
+spec:
+  replicas: {{ $size.replicas }}
+  selector:
+    matchLabels:
+      app: {{ .Values.appName }}
+  template:
+    metadata:
+      labels:
+        app: {{ .Values.appName }}
+    spec:
+      containers:
+        - name: {{ .Values.appName }}
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          resources:
+            requests:
+              memory: "{{ $size.memReq }}"
+              cpu: "{{ $size.cpuReq}}"
+            limits:
+              memory: "{{ $size.memLim}}"
+              cpu: "{{ $size.cpuLim}}"
+          ports:
+            - containerPort: {{ .Values.containerPort }}
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          startupProbe:
+            httpGet:
+                path: {{ .Values.healthCheckPath }}
+                port: {{ .Values.containerPort }}
+            failureThreshold: 30
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+                path: {{ .Values.healthCheckPath }}
+                port: {{ .Values.containerPort }}
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+                path: {{ .Values.healthCheckPath }}
+                port: {{ .Values.containerPort }}
+            periodSeconds: 5

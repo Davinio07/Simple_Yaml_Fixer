@@ -7,5 +7,5 @@ image:
   tag: "1.27-alpine"
 
 containerPort: 8080 
-
+healthCheckPath: "/"
 exposeExternally: true   #True or False
