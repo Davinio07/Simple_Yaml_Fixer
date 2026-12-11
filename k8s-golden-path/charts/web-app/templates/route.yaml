@@ -1,3 +1,4 @@
+{{- /* Route.yaml */ -}}
 {{- if .Values.exposeExternally }}
 apiVersion: route.openshift.io/v1
 kind: Route

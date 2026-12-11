@@ -1,4 +1,4 @@
-# Guardrails
+{{- /* Guardrails */ -}}
 {{- $sizes := dict
   "small"  (dict "replicas" 1 "cpuReq" "100m" "memReq" "128Mi" "cpuLim" "250m"  "memLim" "256Mi")
   "medium" (dict "replicas" 2 "cpuReq" "250m" "memReq" "256Mi" "cpuLim" "500m"  "memLim" "512Mi")
@@ -15,6 +15,7 @@
     {{- fail "Image tag 'latest' is not allowed. Pick a specific version (like 1.27-alpine)." -}}
 {{- end -}}
 
+{{- /* Deployment */ -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
